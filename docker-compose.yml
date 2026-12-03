@@ -1,0 +1,50 @@
+services:
+  database:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: time_tracker
+      MARIADB_USER: app
+      MARIADB_PASSWORD: app
+      MARIADB_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mariadb/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/app
+    environment:
+      APP_ENV: dev
+      APP_SECRET: dev-not-for-production
+      DATABASE_URL: mysql://app:app@database:3306/time_tracker?serverVersion=11.8.9-MariaDB&charset=utf8mb4
+      SUPERADMIN_EMAIL: admin@example.com
+      SUPERADMIN_PASSWORD: adminadmin
+      CORS_ALLOW_ORIGIN: ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$
+      JWT_PASSPHRASE: ""
+      DB_HOST: database
+      DB_USER: app
+      DB_PASSWORD: app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  db_data:
